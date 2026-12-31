@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "mie.stream.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "UploadAccess",
+    "SectionAccess",
+    "UploadMixin",
+    "GridMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

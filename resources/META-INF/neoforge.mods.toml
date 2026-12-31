@@ -1,0 +1,22 @@
+modLoader="lowcodefml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="large_ship_renderer"
+version="0.1.0"
+displayName="Large Ship Renderer"
+description="A client-side mod for rendering large ships in Minecraft with Sable."
+[[dependencies.large_ship_renderer]]
+modId="sable"
+type="required"
+versionRange="[2.0.7]"
+ordering="AFTER"
+side="CLIENT"
+[[dependencies.large_ship_renderer]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="CLIENT"
+[[mixins]]
+config="large-ship-renderer.mixins.json"
