@@ -22,9 +22,11 @@ nf=lib/'net/neoforged/neoforge/21.1.269'
 sable=mc/'mods/sable-neoforge-1.21.1-2.0.7.jar'
 digest=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 assert digest(sable)=='ab8727c58c190263d93c7b2b1f0e2fb0a541a1905ad3b3e999a5c254ee2b7716'
-jar=root/'sable-large-ship-render-optimizer-0.1.0.jar'
+import re
+version=re.search(r'(?m)^version="([0-9]+\.[0-9]+\.[0-9]+)"$',(root/'resources/META-INF/neoforge.mods.toml').read_text()).group(1)
+jar=root/f'sable-large-ship-render-optimizer-{version}.jar'
 def run(*args):
- p=subprocess.run(list(map(str,args)),cwd=tmp,capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+ p=subprocess.run(list(map(str,args)),cwd=tmp,capture_output=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
  if p.returncode:
   print((p.stdout+p.stderr).decode(errors='replace')[:3200])
   sys.exit(p.returncode)
@@ -33,17 +35,21 @@ with tempfile.TemporaryDirectory(prefix='large-ship-renderer-') as t:
  tmp=Path(t)
  cls=tmp/'classes'
  cls.mkdir()
- with zipfile.ZipFile(nf/'neoforge-21.1.269-universal.jar') as f:
-  (tmp/'extras.jar').write_bytes(f.read('META-INF/jarjar/mixinextras-neoforge-0.5.5.jar'))
  with zipfile.ZipFile(sable) as f:
   for key in ['sable-companion','veil-neoforge']:
    (tmp/(key+'.jar')).write_bytes(f.read(next(n for n in f.namelist() if key in n and n.endswith('.jar'))))
- vanilla=next((lib/'net/minecraft/client').rglob('client-1.21.1-*-srg.jar'))
- deps=[lib/'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar',lib/'net/neoforged/mergetool/2.0.0/mergetool-2.0.0-api.jar',sable,*tmp.glob('*.jar'),nf/'neoforge-21.1.269-client.jar',nf/'neoforge-21.1.269-universal.jar',vanilla]
- for key in ['net/fabricmc/sponge-mixin','org/joml/joml','it/unimi/dsi/fastutil','org/slf4j/slf4j-api','com/mojang/brigadier','com/mojang/datafixerupper','com/google/guava/guava','com/mojang/logging']:
-  deps.append(next((lib/key).rglob('*.jar')))
+ classpath_file=os.environ.get('OPTIMIZER_CLASSPATH_FILE')
+ if classpath_file:
+  deps=[sable,*tmp.glob('*.jar'),*Path(classpath_file).read_text().strip().split(os.pathsep)]
+ else:
+  with zipfile.ZipFile(nf/'neoforge-21.1.269-universal.jar') as f:
+   (tmp/'extras.jar').write_bytes(f.read('META-INF/jarjar/mixinextras-neoforge-0.5.5.jar'))
+  vanilla=next((lib/'net/minecraft/client').rglob('client-1.21.1-*-srg.jar'))
+  deps=[lib/'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar',lib/'net/neoforged/mergetool/2.0.0/mergetool-2.0.0-api.jar',sable,*tmp.glob('*.jar'),nf/'neoforge-21.1.269-client.jar',nf/'neoforge-21.1.269-universal.jar',vanilla]
+  for key in ['net/fabricmc/sponge-mixin','org/joml/joml','it/unimi/dsi/fastutil','org/slf4j/slf4j-api','com/mojang/brigadier','com/mojang/datafixerupper','com/google/guava/guava','com/mojang/logging']:
+   deps.append(next((lib/key).rglob('*.jar')))
  cp=os.pathsep.join(map(str,deps))
- run(jdk/'javac.exe','-J-Xmx192m','-J-XX:ActiveProcessorCount=2','-proc:none','--release','21','-encoding','UTF-8','-d',cls,'-cp',cp,*root.glob('src/**/*.java'))
+ run(jdk/'javac','-J-Xmx192m','-J-XX:ActiveProcessorCount=2','-proc:none','--release','21','-encoding','UTF-8','-d',cls,'-cp',cp,*root.glob('src/**/*.java'))
  print('Compiled Java 21',flush=True)
  config=json.loads((root/'resources/large-ship-renderer.mixins.json').read_bytes())
  with zipfile.ZipFile(tmp/'out.jar','w',zipfile.ZIP_DEFLATED) as f:
@@ -64,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix='large-ship-renderer-') as t:
   assert b'license="BSD-3-Clause"' in f.read('META-INF/neoforge.mods.toml')
   for m in config['client']:assert 'mie/stream/mixin/'+m+'.class' in f.namelist()
  def inspect(name):
-  return run(jdk/'javap.exe','-J-Xmx96m','-p','-c','-s','-classpath',cp,name)
+  return run(jdk/'javap','-J-Xmx96m','-p','-c','-s','-classpath',cp,name)
  data=inspect('dev.ryanhcode.sable.sublevel.render.vanilla.VanillaChunkedSubLevelRenderData')
  for method in ['resize()','setDirty(int, int, int, boolean)','close()','isSectionCompiled(int, int, int)','getRenderSection(net.minecraft.core.SectionPos)','compileSections(net.minecraft.client.PrioritizeChunkUpdates, net.minecraft.client.renderer.chunk.RenderRegionCache, net.minecraft.client.Camera)']:
   assert ' '+method+';' in data,method
@@ -88,8 +94,8 @@ with tempfile.TemporaryDirectory(prefix='large-ship-renderer-') as t:
   print('Synthetic grid replay (no private snapshot supplied)')
  test=tmp/'tests'
  test.mkdir()
- run(jdk/'javac.exe','-proc:none','--release','21','-cp',cls,'-d',test,root/'tests/Check.java')
- print(run(jdk/'java.exe','-ea','-Xmx96m','-cp',str(test)+os.pathsep+str(cls),'mie.stream.Check',*([tmp/'coords.txt'] if probe else [])).strip())
+ run(jdk/'javac','-proc:none','--release','21','-cp',cls,'-d',test,root/'tests/Check.java')
+ print(run(jdk/'java','-ea','-Xmx96m','-cp',str(test)+os.pathsep+str(cls),'mie.stream.Check',*([tmp/'coords.txt'] if probe else [])).strip())
  print(run(sys.executable,'-B','-I',root/'tests/grid.py',tmp,jdk).strip())
  jar.write_bytes((tmp/'out.jar').read_bytes())
  print(jar.name,digest(jar))

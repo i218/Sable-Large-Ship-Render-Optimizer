@@ -18,3 +18,5 @@ __pycache__/
 /saves/
 /mods/
 /libraries/
+/.gradle/
+/dist/

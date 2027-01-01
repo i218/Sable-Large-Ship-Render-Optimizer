@@ -125,5 +125,5 @@ public class GridTest {
 }
 """)
 sources=[root/'src/mie/stream'/n for n in ['Planner.java','Grid.java','Budget.java']]
-subprocess.run([jdk/'javac.exe','--release','21','-proc:none','-d',tmp,*sources,*tmp.glob('*.java')],check=True)
-subprocess.run([jdk/'java.exe','-Xmx64m','-ea','-cp',tmp,'mie.stream.GridTest'],check=True)
+subprocess.run([jdk/'javac','--release','21','-proc:none','-d',tmp,*sources,*tmp.glob('*.java')],check=True)
+subprocess.run([jdk/'java','-Xmx64m','-ea','-cp',tmp,'mie.stream.GridTest'],check=True)

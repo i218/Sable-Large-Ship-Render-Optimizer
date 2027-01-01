@@ -21,6 +21,14 @@ The mod keeps the ship as one physical body. It changes the client rendering pat
 
 The optimization applies to bodies with at least 4,096 grid positions at initialization, using Sable's `SODIUM_REACHAROUND` dispatcher. Small bodies and other dispatchers keep their standard rendering path. The first indexing pass still scans loaded sections. Distant sections remain resident once rendered.
 
+## Automated builds
+
+GitHub Actions runs the build and synthetic tests on branch pushes and pull requests.
+Download the optimizer artifact for the JAR and SHA-256 checksum.
+A matching version tag such as `v0.1.0` creates a draft GitHub release for review.
+The build uses Java 21, Gradle 8.14.3, Python 3.12 and a checksum-verified Sable JAR.
+See [the workflow](.github/workflows/build.yml) for the clean build steps.
+
 ## Build offline
 
 | Requirement | Target |

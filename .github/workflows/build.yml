@@ -1,0 +1,50 @@
+name: Build
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Fetch Sable 2.0.7
+        run: |
+          mkdir -p build/game/mods
+          curl --fail --location --retry 3 --output build/game/mods/sable-neoforge-1.21.1-2.0.7.jar \
+            https://cdn.modrinth.com/data/T9PomCSv/versions/vmXpTRHT/sable-neoforge-1.21.1-2.0.7.jar
+      - name: Compile, test and package
+        run: |
+          gradle --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx3G optimizerJar
+          version=$(python -c 'import tomllib; print(tomllib.load(open("resources/META-INF/neoforge.mods.toml","rb"))["mods"][0]["version"])')
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          fi
+          mkdir dist
+          cp "sable-large-ship-render-optimizer-$version.jar" "dist/sable-large-ship-render-optimizer-$version+mc1.21.1-neoforge.jar"
+          cd dist
+          sha256sum *.jar > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: optimizer
+          path: dist/*
+          if-no-files-found: error

@@ -1,0 +1,26 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge {
+    version = '21.1.269'
+}
+
+// Resolve the mapped game and loader libraries. build.py performs compilation,
+// bytecode checks, scheduler tests, renderer simulation and packaging.
+def cp = sourceSets.main.compileClasspath
+tasks.register('optimizerJar', Exec) {
+    dependsOn cp
+    doFirst {
+        def list = file('build/compile-classpath.txt')
+        list.parentFile.mkdirs()
+        list.text = cp.asPath
+        environment 'OPTIMIZER_CLASSPATH_FILE', list.absolutePath
+        environment 'MINECRAFT_HOME', file('build/game').absolutePath
+    }
+    commandLine 'python', 'build.py'
+}
+tasks.named('jar') { enabled = false }
+tasks.named('build') { dependsOn 'optimizerJar' }
