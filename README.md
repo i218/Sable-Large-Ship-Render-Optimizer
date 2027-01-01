@@ -1,6 +1,8 @@
-# Large Ship Renderer
+# Sable Large Ship Render Optimizer
 
-A client-side mod for rendering large ships in Minecraft with Sable. It loads nearby geometry first and allocates graphics resources only for occupied sections.
+An experimental client-side mod for players who experience freezes when large Sable ships come into view. It renders nearby sections first and skips empty ones to reduce initial rendering work.
+
+**Target setup** — Minecraft 1.21.1, NeoForge 21.1.269 and Sable 2.0.7 with the Sodium rendering path.
 
 **Status — experimental 0.1.0.** The offline build, bytecode checks, scheduling tests and simulated renderer tests pass. Minecraft has not been launched with this JAR. Frame time, memory savings and compatibility in a live world remain unmeasured.
 
@@ -8,7 +10,7 @@ A client-side mod for rendering large ships in Minecraft with Sable. It loads ne
 
 A 2,032-block test ship spans a grid of 58 × 25 × 128 sections. Only 17,156 of its 185,600 positions contain blocks. Eagerly allocating render resources across the bounding box includes 168,444 empty positions. Sable 2.0.7 can also initialize render data both when tracking starts and when synchronization finishes.
 
-Large Ship Renderer keeps the ship as one physical body. It changes the client rendering path only. The server, world format, physics and network protocol stay unchanged.
+The mod keeps the ship as one physical body. It changes the client rendering path only. The server, world format, physics and network protocol stay unchanged.
 
 ## How it works
 
@@ -39,7 +41,7 @@ $env:JAVA_HOME = 'D:\Tools\jdk-21'
 python build.py
 ```
 
-The output is `large-ship-renderer-0.1.0.jar` in the repository root. To keep workstation-specific values out of Git, you can put `minecraft`, `java_home` and optional `probe` paths in an ignored `build.local.json`. Environment variables take precedence.
+The output is `sable-large-ship-render-optimizer-0.1.0.jar` in the repository root. To keep workstation-specific values out of Git, you can put `minecraft`, `java_home` and optional `probe` paths in an ignored `build.local.json`. Environment variables take precedence.
 
 ### Tests
 

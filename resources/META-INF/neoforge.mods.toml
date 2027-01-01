@@ -4,8 +4,8 @@ license="All Rights Reserved"
 [[mods]]
 modId="large_ship_renderer"
 version="0.1.0"
-displayName="Large Ship Renderer"
-description="A client-side mod for rendering large ships in Minecraft with Sable."
+displayName="Sable Large Ship Render Optimizer"
+description="Client-side rendering optimization for large Sable ships. Prioritizes nearby sections and skips empty ones on the Sodium rendering path."
 [[dependencies.large_ship_renderer]]
 modId="sable"
 type="required"

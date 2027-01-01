@@ -1,4 +1,4 @@
-"""Offline build for Large Ship Renderer. Never starts Minecraft or installs mods."""
+"""Offline build for Sable Large Ship Render Optimizer. Never starts Minecraft or installs mods."""
 from pathlib import Path
 import os,sys,subprocess,zipfile,hashlib,tempfile,json
 root=Path(__file__).resolve().parent
@@ -22,7 +22,7 @@ nf=lib/'net/neoforged/neoforge/21.1.269'
 sable=mc/'mods/sable-neoforge-1.21.1-2.0.7.jar'
 digest=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 assert digest(sable)=='ab8727c58c190263d93c7b2b1f0e2fb0a541a1905ad3b3e999a5c254ee2b7716'
-jar=root/'large-ship-renderer-0.1.0.jar'
+jar=root/'sable-large-ship-render-optimizer-0.1.0.jar'
 def run(*args):
  p=subprocess.run(list(map(str,args)),cwd=tmp,capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
  if p.returncode:
