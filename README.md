@@ -69,4 +69,4 @@ Check first visible geometry, camera movement, block edits across section bounda
 
 ## License
 
-All rights reserved. Third-party mods, models, saved worlds and binaries are excluded.
+The optimizer is licensed under the [BSD 3-Clause License](LICENSE). Third-party mods, models, saved worlds and binaries are excluded.

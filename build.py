@@ -47,6 +47,8 @@ with tempfile.TemporaryDirectory(prefix='large-ship-renderer-') as t:
  print('Compiled Java 21',flush=True)
  config=json.loads((root/'resources/large-ship-renderer.mixins.json').read_bytes())
  with zipfile.ZipFile(tmp/'out.jar','w',zipfile.ZIP_DEFLATED) as f:
+  license_text=(root/'LICENSE').read_bytes().replace(b'\r\n',b'\n')
+  f.writestr(zipfile.ZipInfo('LICENSE',(2026,1,1,0,0,0)),license_text)
   for folder in [root/'resources',cls]:
    for file in sorted(folder.rglob('*')):
     if file.is_file():
@@ -58,6 +60,8 @@ with tempfile.TemporaryDirectory(prefix='large-ship-renderer-') as t:
      f.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
  with zipfile.ZipFile(tmp/'out.jar') as f:
   assert f.testzip()==None
+  assert f.read('LICENSE')==license_text
+  assert b'license="BSD-3-Clause"' in f.read('META-INF/neoforge.mods.toml')
   for m in config['client']:assert 'mie/stream/mixin/'+m+'.class' in f.namelist()
  def inspect(name):
   return run(jdk/'javap.exe','-J-Xmx96m','-p','-c','-s','-classpath',cp,name)
