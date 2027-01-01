@@ -4,7 +4,7 @@ An experimental client-side mod for players who experience freezes when large Sa
 
 **Target setup** — Minecraft 1.21.1, NeoForge 21.1.269 and Sable 2.0.7 with the Sodium rendering path.
 
-**Status — experimental 0.1.0.** The offline build, bytecode checks, scheduling tests and simulated renderer tests pass. Minecraft has not been launched with this JAR. Frame time, memory savings and compatibility in a live world remain unmeasured.
+**Status — experimental 0.1.0.** Tested in singleplayer on MIE Hyperion Vector. See the [benchmark and test conditions](publish/description.md#hyperion-benchmark).
 
 ## Why this exists
 
@@ -67,6 +67,16 @@ Use a disposable copy of a world with one client running. Check the log for `[La
 
 Check first visible geometry, camera movement, block edits across section boundaries, translucent surfaces, lighting, resource reloads and world exit. Compare private bytes, working set, available system commit and frame times against a baseline with identical settings. To roll back, remove the add-on JAR from the closed test client.
 
+## AI Disclosure
+
+AI assistance was used to write code for this mod.
+
 ## License
 
-The optimizer is licensed under the [BSD 3-Clause License](LICENSE). Third-party mods, models, saved worlds and binaries are excluded.
+Copyright (c) 2027, Sable Large Ship Render Optimizer contributors — [https://github.com/i218/Sable-Large-Ship-Render-Optimizer](https://github.com/i218/Sable-Large-Ship-Render-Optimizer)
+
+All rights reserved.
+
+Licensed under the [BSD 3-Clause License](https://github.com/i218/Sable-Large-Ship-Render-Optimizer/blob/main/LICENSE).
+
+Third-party mods, models, saved worlds and binaries are excluded.
