@@ -25,6 +25,7 @@ assert digest(sable)=='ab8727c58c190263d93c7b2b1f0e2fb0a541a1905ad3b3e999a5c254e
 import re
 version=re.search(r'(?m)^version="([0-9]+\.[0-9]+\.[0-9]+)"$',(root/'resources/META-INF/neoforge.mods.toml').read_text()).group(1)
 jar=root/f'sable-large-ship-render-optimizer-{version}.jar'
+client_jar=root/f'sable-large-ship-render-optimizer-{version}-client.jar'
 def run(*args):
  p=subprocess.run(list(map(str,args)),cwd=tmp,capture_output=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
  if p.returncode:
@@ -52,23 +53,49 @@ with tempfile.TemporaryDirectory(prefix='large-ship-renderer-') as t:
  run(jdk/'javac','-J-Xmx192m','-J-XX:ActiveProcessorCount=2','-proc:none','--release','21','-encoding','UTF-8','-d',cls,'-cp',cp,*root.glob('src/**/*.java'))
  print('Compiled Java 21',flush=True)
  config=json.loads((root/'resources/large-ship-renderer.mixins.json').read_bytes())
- with zipfile.ZipFile(tmp/'out.jar','w',zipfile.ZIP_DEFLATED) as f:
-  license_text=(root/'LICENSE').read_bytes().replace(b'\r\n',b'\n')
-  f.writestr(zipfile.ZipInfo('LICENSE_large_ship_renderer',(2026,1,1,0,0,0)),license_text)
-  for folder in [root/'resources',cls]:
-   for file in sorted(folder.rglob('*')):
-    if file.is_file():
-     info=zipfile.ZipInfo(file.relative_to(folder).as_posix(),(2026,1,1,0,0,0))
+ license_text=(root/'LICENSE').read_bytes().replace(b'\r\n',b'\n')
+ common_only_prefixes=('mie/stream/Tracking.class','mie/stream/Tracking$','mie/stream/mixin/TrackingMixin.class','mie/stream/mixin/TrackingMixin$')
+ def pack(dest,client_only):
+  with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as f:
+   f.writestr(zipfile.ZipInfo('LICENSE_large_ship_renderer',(2026,1,1,0,0,0)),license_text)
+   for folder in [root/'resources',cls]:
+    for file in sorted(folder.rglob('*')):
+     if not file.is_file():
+      continue
+     rel=file.relative_to(folder).as_posix()
+     if client_only and rel.startswith(common_only_prefixes):
+      continue
+     info=zipfile.ZipInfo(rel,(2026,1,1,0,0,0))
      data=file.read_bytes()
-     # Preserve the 0.1.0 resource bytes regardless of the checkout line endings.
+     if folder==root/'resources' and rel=='large-ship-renderer.mixins.json' and client_only:
+      client_cfg={k:v for k,v in config.items() if k!='mixins'}
+      data=(json.dumps(client_cfg,indent=2)).encode('utf8')
+     elif folder==root/'resources' and rel=='META-INF/neoforge.mods.toml' and client_only:
+      text=data.decode('utf8').replace('side="BOTH"','side="CLIENT"')
+      text=re.sub(r'(?m)^description=".*"$','description="Client-side rendering optimization for large Sable ships. Prioritizes nearby non-empty sections on the Sodium rendering path."',text)
+      data=text.encode('utf8')
      if folder==root/'resources' and file.suffix in ('.toml','.json'):
       data=data.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')
      f.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
+ pack(tmp/'out.jar',False)
+ pack(tmp/'out-client.jar',True)
  with zipfile.ZipFile(tmp/'out.jar') as f:
   assert f.testzip()==None
   assert f.read('LICENSE_large_ship_renderer')==license_text
-  assert b'license="BSD-3-Clause"' in f.read('META-INF/neoforge.mods.toml')
+  mods_toml=f.read('META-INF/neoforge.mods.toml')
+  assert b'license="BSD-3-Clause"' in mods_toml and b'side="BOTH"' in mods_toml
+  for m in [*config.get('mixins',[]),*config['client']]:assert 'mie/stream/mixin/'+m+'.class' in f.namelist()
+  for srv_cls in ['mie/stream/Tracking.class','mie/stream/mixin/TrackingMixin.class']:
+   assert b'net/minecraft/client/' not in f.read(srv_cls),f'Client reference leaked into {srv_cls}'
+ with zipfile.ZipFile(tmp/'out-client.jar') as f:
+  assert f.testzip()==None
+  assert f.read('LICENSE_large_ship_renderer')==license_text
+  mods_toml=f.read('META-INF/neoforge.mods.toml')
+  assert b'license="BSD-3-Clause"' in mods_toml and b'side="CLIENT"' in mods_toml and b'side="BOTH"' not in mods_toml
+  client_mixins=json.loads(f.read('large-ship-renderer.mixins.json'))
+  assert 'mixins' not in client_mixins
   for m in config['client']:assert 'mie/stream/mixin/'+m+'.class' in f.namelist()
+  for excluded in ['mie/stream/Tracking.class','mie/stream/mixin/TrackingMixin.class']:assert excluded not in f.namelist()
  def inspect(name):
   return run(jdk/'javap','-J-Xmx96m','-p','-c','-s','-classpath',cp,name)
  data=inspect('dev.ryanhcode.sable.sublevel.render.vanilla.VanillaChunkedSubLevelRenderData')
@@ -84,7 +111,17 @@ with tempfile.TemporaryDirectory(prefix='large-ship-renderer-') as t:
  assert 'java.util.Queue<java.lang.Runnable> toUpload;' in sd
  rs=inspect('net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection')
  assert 'updateGlobalBlockEntities(java.util.Collection<' in rs
- print('PASS target methods, fields, upload call, invoker')
+ tracking=inspect('dev.ryanhcode.sable.sublevel.system.SubLevelTrackingSystem')
+ assert 'net.minecraft.server.level.ServerLevel level;' in tracking
+ tick_body=tracking.split('public void tick(dev.ryanhcode.sable.api.sublevel.SubLevelContainer);',1)[1].split('private void sendBoundsUpdates(',1)[0]
+ assert tick_body.count('Method dev/ryanhcode/sable/sublevel/SubLevel.logicalPose:()Ldev/ryanhcode/sable/companion/math/Pose3d;')==2
+ assert tick_body.count('Method collectPlayers:(Lorg/joml/Vector3d;Ljava/util/Collection;)V')==1
+ assert tick_body.count('Method shouldLoad:(Lnet/minecraft/world/entity/player/Player;Lorg/joml/Vector3dc;)Z')==2
+ sublevel=inspect('dev.ryanhcode.sable.sublevel.SubLevel')
+ assert 'public dev.ryanhcode.sable.companion.math.BoundingBox3dc boundingBox();' in sublevel
+ sable_cfg=inspect('dev.ryanhcode.sable.SableConfig')
+ assert 'SUB_LEVEL_TRACKING_RANGE;' in sable_cfg
+ print('PASS target methods, fields, upload call, invoker, tracking targets')
  if probe:
   lab=Path(probe).expanduser().resolve()
   if len(list((lab/'before').rglob('*.slvl')))!=1:
@@ -94,8 +131,10 @@ with tempfile.TemporaryDirectory(prefix='large-ship-renderer-') as t:
   print('Synthetic grid replay (no private snapshot supplied)')
  test=tmp/'tests'
  test.mkdir()
- run(jdk/'javac','-proc:none','--release','21','-cp',cls,'-d',test,root/'tests/Check.java')
- print(run(jdk/'java','-ea','-Xmx96m','-cp',str(test)+os.pathsep+str(cls),'mie.stream.Check',*([tmp/'coords.txt'] if probe else [])).strip())
+ run(jdk/'javac','-proc:none','--release','21','-cp',cp+os.pathsep+str(cls),'-d',test,root/'tests/Check.java')
+ print(run(jdk/'java','-ea','-Xmx96m','-cp',str(test)+os.pathsep+str(cls)+os.pathsep+cp,'mie.stream.Check',*([tmp/'coords.txt'] if probe else [])).strip())
  print(run(sys.executable,'-B','-I',root/'tests/grid.py',tmp,jdk).strip())
  jar.write_bytes((tmp/'out.jar').read_bytes())
+ client_jar.write_bytes((tmp/'out-client.jar').read_bytes())
  print(jar.name,digest(jar))
+ print(client_jar.name,digest(client_jar))

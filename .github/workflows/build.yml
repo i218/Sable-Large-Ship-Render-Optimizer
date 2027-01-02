@@ -41,6 +41,7 @@ jobs:
           fi
           mkdir dist
           cp "sable-large-ship-render-optimizer-$version.jar" "dist/sable-large-ship-render-optimizer-$version+mc1.21.1-neoforge.jar"
+          cp "sable-large-ship-render-optimizer-$version-client.jar" "dist/sable-large-ship-render-optimizer-$version+mc1.21.1-neoforge-client.jar"
           cd dist
           sha256sum *.jar > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4

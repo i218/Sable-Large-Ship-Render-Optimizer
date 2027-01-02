@@ -3,6 +3,9 @@
   "minVersion": "0.8.7",
   "package": "mie.stream.mixin",
   "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "TrackingMixin"
+  ],
   "client": [
     "UploadAccess",
     "SectionAccess",

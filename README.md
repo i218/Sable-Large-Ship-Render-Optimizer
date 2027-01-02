@@ -1,10 +1,10 @@
 # Sable Large Ship Render Optimizer
 
-An experimental client-side mod for players who experience freezes when large Sable ships come into view. It renders nearby sections first and skips empty ones to reduce initial rendering work.
+An experimental optimization mod for large Sable ships (Minecraft 1.21.1, NeoForge 21.1.269, Sable 2.0.7, Sodium). It ships in two editions per release at the same version:
+- **Common (`sable-large-ship-render-optimizer-<version>.jar`)** — client + server: progressive sparse Sodium rendering on the client plus world-bounds tracking with unload hysteresis on the server (required on dedicated servers for multiplayer, and recommended for singleplayer).
+- **Client-only (`sable-large-ship-render-optimizer-<version>-client.jar`)** — client rendering path only, for connecting to stock Sable servers without server-side changes.
 
-**Target setup** — Minecraft 1.21.1, NeoForge 21.1.269 and Sable 2.0.7 with the Sodium rendering path.
-
-**Status — experimental 0.1.0.** Tested in singleplayer on MIE Hyperion Vector. See the [benchmark and test conditions](publish/description.md#hyperion-benchmark).
+**Status — experimental 0.2.0.** Tested in singleplayer on MIE Hyperion Vector. See the [benchmark and test conditions](publish/description.md#hyperion-benchmark).
 
 ## Why this exists
 
@@ -18,6 +18,7 @@ The mod keeps the ship as one physical body. It changes the client rendering pat
 2. **Sparse storage.** The grid indexes nonempty sections. Editing a section can create or retire its render resources. Existing buffers survive compatible changes to the bounds.
 3. **Progressive rendering.** The scheduler prioritizes distance in the body's local coordinate system. It reorders pending work after the camera moves 48 blocks and reserves turns for edits and older work.
 4. **Asynchronous preparation.** Up to two background workers sort immutable coordinate snapshots. Sable's dispatcher builds meshes asynchronously. World access and OpenGL uploads stay on the client thread.
+5. **World-bounds tracking with hysteresis (common edition).** Sable tracks sub-levels by distance from a player to the body's center of mass (`sub_level_tracking_range`, default 320 blocks) with no hysteresis, which can detach a long ship while a player walks near its bow or stern. The common edition measures distance to the world `boundingBox()` and adds 64-block unload hysteresis so large ships stay attached without detach/resync thrashing.
 
 The optimization applies to bodies with at least 4,096 grid positions at initialization, using Sable's `SODIUM_REACHAROUND` dispatcher. Small bodies and other dispatchers keep their standard rendering path. The first indexing pass still scans loaded sections. Distant sections remain resident once rendered.
 
@@ -49,7 +50,7 @@ $env:JAVA_HOME = 'D:\Tools\jdk-21'
 python build.py
 ```
 
-The output is `sable-large-ship-render-optimizer-0.1.0.jar` in the repository root. To keep workstation-specific values out of Git, you can put `minecraft`, `java_home` and optional `probe` paths in an ignored `build.local.json`. Environment variables take precedence.
+The outputs are `sable-large-ship-render-optimizer-0.2.0.jar` (common: client + server) and `sable-large-ship-render-optimizer-0.2.0-client.jar` (client-only) in the repository root. To keep workstation-specific values out of Git, you can put `minecraft`, `java_home` and optional `probe` paths in an ignored `build.local.json`. Environment variables take precedence.
 
 ### Tests
 
@@ -67,7 +68,9 @@ Set JVM properties with `-Dname=value`. The budgets are soft limits per dispatch
 | `shipRenderer.uploadUs` | 750 | Microseconds for queued uploads, capped at 64 operations |
 | `shipRenderer.batch` | 48 | Maximum section jobs per pass |
 | `shipRenderer.backlog` | 48 | Pause submissions when queued builds and uploads reach this count |
-| `shipRenderer.disable` | false | Keep the original grid implementation |
+| `shipRenderer.disable` | false | Keep the original grid and tracking implementations |
+| `shipRenderer.tracking.disable` | false | Disable only bounds-aware tracking (common edition) |
+| `shipRenderer.trackingHysteresis` | 64.0 | Extra blocks beyond `sub_level_tracking_range` before stopping tracking (common edition) |
 
 ## First in-game validation
 

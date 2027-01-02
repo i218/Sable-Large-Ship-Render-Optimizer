@@ -66,6 +66,21 @@ public final class Check {
         for(int i=0;i<300;i++){int seq=i;q.add(()->check(done.getAndIncrement()==seq));}
         while(!q.isEmpty()){int n=b.drain(q);check(n>0 && n<=64);}
         check(done.get()==300);
-        System.out.println("PASS expiry, backlog, dedup, cancellation, ordered drain, 300 tasks");
+        // Large ship world AABB: [-500..500, 0..100, -100..100], center of mass at (0, 50, 0), range=320, hysteresis=64.
+        check(Tracking.distanceSquaredToBox(450, 50, 0, -500, 0, -100, 500, 100, 100) == 0.0);
+        check(Tracking.withinBounds(450, 50, 0, -500, 0, -100, 500, 100, 100, 0, 50, 0, 320, false));
+        check(Tracking.withinBounds(450, 50, 0, -500, 0, -100, 500, 100, 100, 0, 50, 0, 320, true));
+        // Outside edge by 319 blocks: start & keep both true; by 321 blocks: start false, keep true (hysteresis).
+        check(Tracking.withinBounds(819, 50, 0, -500, 0, -100, 500, 100, 100, 0, 50, 0, 320, false));
+        check(!Tracking.withinBounds(821, 50, 0, -500, 0, -100, 500, 100, 100, 0, 50, 0, 320, false));
+        check(Tracking.withinBounds(821, 50, 0, -500, 0, -100, 500, 100, 100, 0, 50, 0, 320, true));
+        check(Tracking.withinBounds(883, 50, 0, -500, 0, -100, 500, 100, 100, 0, 50, 0, 320, true));
+        check(!Tracking.withinBounds(885, 50, 0, -500, 0, -100, 500, 100, 100, 0, 50, 0, 320, true));
+        // Invalid/empty/inverted bounds fall back to center point with hysteresis.
+        check(Tracking.withinBounds(100, 50, 0, Double.POSITIVE_INFINITY, 0, 0, Double.NEGATIVE_INFINITY, 0, 0, 0, 50, 0, 320, false));
+        check(!Tracking.withinBounds(350, 50, 0, 0, 0, 0, 0, 0, 0, 0, 50, 0, 320, false));
+        check(Tracking.withinBounds(350, 50, 0, 0, 0, 0, 0, 0, 0, 0, 50, 0, 320, true));
+        check(!Tracking.withinBounds(0, 50, 0, -500, 0, -100, 500, 100, 100, 0, 50, 0, 0, true));
+        System.out.println("PASS expiry, backlog, dedup, cancellation, ordered drain, 300 tasks, AABB tracking + hysteresis");
     }
 }
